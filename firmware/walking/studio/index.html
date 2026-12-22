@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Humanoid Studio</title>
+<style>
+  :root {
+    --bg:       #0d0d0f;
+    --surface:  #161618;
+    --card:     #1e1e22;
+    --border:   #2a2a30;
+    --accent:   #5b8cff;
+    --accent2:  #7c5bff;
+    --success:  #3ecf8e;
+    --danger:   #ff5b5b;
+    --warn:     #f0a500;
+    --text:     #e8e8f0;
+    --muted:    #6b6b7e;
+    --mono:     'JetBrains Mono', 'Fira Code', monospace;
+    --sans:     'Inter', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .logo { font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: -0.5px; color: var(--accent); }
+  .logo span { color: var(--text); }
+  .header-sep { flex: 1; }
+  .chip { font-size: 11px; padding: 3px 8px; border-radius: 4px; font-family: var(--mono); border: 1px solid var(--border); color: var(--muted); background: var(--bg); }
+  .mode-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .mode-toggle label { cursor: pointer; display: flex; align-items: center; gap: 6px; }
+  .mode-toggle input[type=checkbox] { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
+  .mode-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    background: #1a1f33;
+  }
+  .workspace {
+    display: grid;
+    grid-template-columns: 260px 1fr 240px;
+    flex: 1;
+    gap: 0;
+    height: calc(100vh - 53px);
+    overflow: hidden;
+  }
+  .panel { border-right: 1px solid var(--border); overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .panel:last-child { border-right: none; border-left: 1px solid var(--border); }
+  .panel-title { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); font-family: var(--mono); padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  button { cursor: pointer; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--text); font-family: var(--sans); font-size: 13px; padding: 7px 14px; transition: background 0.15s, border-color 0.15s; display: flex; align-items: center; gap: 6px; }
+  button:hover { background: #2a2a32; border-color: #444; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #4a7aef; }
+  button.success { background: transparent; border-color: var(--success); color: var(--success); }
+  button.danger  { background: transparent; border-color: var(--danger);  color: var(--danger);  }
+  button.warn    { background: transparent; border-color: var(--warn);    color: var(--warn);    }
+  button.full { width: 100%; justify-content: center; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .conn-status { font-family: var(--mono); font-size: 12px; padding: 8px 10px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); min-height: 36px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+  .dot.on { background: var(--success); box-shadow: 0 0 6px var(--success); }
+  .dot.err { background: var(--danger); }
+  .pose-list { display: flex; flex-direction: column; gap: 6px; }
+  .pose-item { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); cursor: pointer; transition: border-color 0.15s; }
+  .pose-item:hover { border-color: var(--accent); }
+  .pose-item.active { border-color: var(--accent); background: #1a1f33; }
+  .pose-name { flex: 1; font-size: 13px; }
+  .pose-del { background: none; border: none; color: var(--muted); padding: 2px 4px; font-size: 16px; }
+  .pose-del:hover { color: var(--danger); background: none; border: none; }
+  .save-row { display: flex; gap: 6px; }
+  .save-row input { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 7px 10px; font-size: 13px; font-family: var(--sans); outline: none; transition: border-color 0.15s; }
+  .save-row input:focus { border-color: var(--accent); }
+  .servo-area { padding: 16px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+  .servo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .servo-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; transition: border-color 0.2s; }
+  .servo-card:hover { border-color: #3a3a48; }
+  .servo-card.active { border-color: var(--accent); }
+  .sc-top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+  .sc-ch { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.5px; }
+  .sc-name { font-size: 13px; font-weight: 500; }
+  .sc-val { font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--accent); min-width: 48px; text-align: right; }
+  .sc-deg { font-family: var(--mono); font-size: 10px; color: var(--muted); text-align: right; margin-top: 2px; }
+  .servo-slider { -webkit-appearance: none; width: 100%; height: 4px; border-radius: 2px; background: var(--border); outline: none; cursor: pointer; }
+  .servo-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); cursor: pointer; border: 2px solid var(--bg); transition: transform 0.1s; }
+  .servo-slider::-webkit-slider-thumb:hover { transform: scale(1.2); }
+  .sc-minmax { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 4px; }
+  .sc-input { width: 100%; margin-top: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; color: var(--accent); font-family: var(--mono); font-size: 12px; padding: 4px 6px; text-align: center; outline: none; }
+  .sc-input:focus { border-color: var(--accent); }
+  .log-box { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-family: var(--mono); font-size: 11px; color: var(--muted); height: 180px; overflow-y: auto; flex-shrink: 0; }
+  .log-line { line-height: 1.6; }
+  .log-line.tx { color: var(--accent); }
+  .log-line.rx { color: var(--success); }
+  .log-line.err { color: var(--danger); }
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 50; align-items: center; justify-content: center; }
+  .overlay.show { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; width: 520px; max-width: 95vw; }
+  .modal-title { font-family: var(--mono); font-size: 13px; color: var(--accent); margin-bottom: 12px; }
+  .code-block { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 12px; font-family: var(--mono); font-size: 11px; color: var(--text); white-space: pre; overflow-x: auto; max-height: 300px; overflow-y: auto; line-height: 1.7; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+  .qbar { display: flex; gap: 8px; flex-wrap: wrap; }
+  .section-label { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-bottom: 4px; }
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">HUMANOID<span> STUDIO</span></div>
+  <div class="chip" id="fwChip">micro:bit + PCA9685</div>
+  <div class="header-sep"></div>
+  <!-- Mode toggle -->
+  <div class="mode-toggle">
+    <label>
+      <input type="checkbox" id="precisionToggle" onchange="togglePrecisionMode()">
+      Sub-degree (100–500)
+    </label>
+    <span class="mode-badge" id="modeBadge">0–180°</span>
+  </div>
+  <div class="conn-status" id="connStatus">
+    <span class="dot" id="connDot"></span>
+    <span id="connText">Disconnected</span>
+  </div>
+  <button class="primary" id="connectBtn" onclick="toggleConnect()">Connect</button>
+</header>
+
+<div class="workspace">
+  <div class="panel">
+    <div class="panel-title">Connection</div>
+    <div>
+      <div class="section-label">Baud rate</div>
+      <select id="baudSel" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:7px 10px;font-size:13px;">
+        <option value="115200" selected>115200</option>
+        <option value="57600">57600</option>
+        <option value="9600">9600</option>
+      </select>
+    </div>
+    <div class="panel-title" style="margin-top:4px;">Quick actions</div>
+    <div class="qbar">
+      <button class="full success" onclick="sendStand()">⬛ Stand</button>
+      <button class="full warn"    onclick="sendAllAngles()">↑ Send all</button>
+      <button class="full"         onclick="resetAll()">↺ Reset 90°</button>
+    </div>
+    <div class="panel-title" style="margin-top:4px;">Pose library</div>
+    <div class="save-row">
+      <input id="poseNameInput" placeholder="Pose name..." />
+      <button onclick="savePose()">Save</button>
+    </div>
+    <div class="pose-list" id="poseList"></div>
+    <div style="margin-top:auto; padding-top:12px;">
+      <button class="full" onclick="showExport()">⬇ Export MakeCode</button>
+    </div>
+  </div>
+
+  <div class="servo-area">
+    <div style="display:flex; align-items:center; justify-content:space-between;">
+      <span style="font-family:var(--mono);font-size:11px;color:var(--muted);">16 CHANNELS — PCA9685 @ 0x40</span>
+      <span style="font-family:var(--mono);font-size:11px;color:var(--muted);" id="liveLabel">LIVE OFF</span>
+    </div>
+    <div class="servo-grid" id="servoGrid"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Serial log</div>
+    <div class="log-box" id="logBox"></div>
+    <div class="panel-title" style="margin-top:4px;">Manual command</div>
+    <div class="save-row">
+      <input id="cmdInput" placeholder="S,1,90" style="font-family:var(--mono);" />
+      <button onclick="sendManual()">Send</button>
+    </div>
+    <div class="panel-title" style="margin-top:4px;">Firmware info</div>
+    <div style="font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.8;">
+      Protocol:<br>
+      S,{ch},{angle} — set servo<br>
+      STAND — stand pose<br>
+      RESET — all 90°<br>
+      PING — check alive<br><br>
+      Channels: 1–16<br>
+      Angle: 0–180°<br><br>
+      Sub-degree mode:<br>
+      100=0° 300=90° 500=180°<br>
+      Auto-converted before send
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="exportOverlay" onclick="if(event.target===this)hideExport()">
+  <div class="modal">
+    <div class="modal-title">// MakeCode TypeScript — paste into micro:bit editor</div>
+    <pre class="code-block" id="exportCode"></pre>
+    <div class="modal-actions">
+      <button onclick="copyExport()">Copy</button>
+      <button onclick="hideExport()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SERVO_DEFS = [
+  { ch:1,  name:'R Hip Roll',   stand:111, min:0, max:180 },
+  { ch:2,  name:'L Hip Roll',   stand:73,  min:0, max:180 },
+  { ch:3,  name:'R Hip Pitch',  stand:100, min:0, max:180 },
+  { ch:4,  name:'L Hip Pitch',  stand:80,  min:0, max:180 },
+  { ch:5,  name:'R Knee',       stand:152, min:0, max:180 },
+  { ch:6,  name:'L Knee',       stand:43,  min:0, max:180 },
+  { ch:7,  name:'R Ankle',      stand:70,  min:0, max:180 },
+  { ch:8,  name:'L Ankle',      stand:117, min:0, max:180 },
+  { ch:9,  name:'Ch 9',         stand:90,  min:0, max:180 },
+  { ch:10, name:'Ch 10',        stand:90,  min:0, max:180 },
+  { ch:11, name:'Ch 11',        stand:90,  min:0, max:180 },
+  { ch:12, name:'Ch 12',        stand:90,  min:0, max:180 },
+  { ch:13, name:'Ch 13',        stand:90,  min:0, max:180 },
+  { ch:14, name:'Ch 14',        stand:90,  min:0, max:180 },
+  { ch:15, name:'Ch 15',        stand:90,  min:0, max:180 },
+  { ch:16, name:'Ch 16',        stand:90,  min:0, max:180 },
+]
+
+// precision mode: false=0-180, true=100-500
+let precisionMode = false
+
+// angles always stored in 0-180 internally
+let angles = {}
+let poses = JSON.parse(localStorage.getItem('hs_poses') || '{}')
+let port = null
+let writer = null
+let liveMode = false
+
+// ── Conversion helpers ──
+// display value → internal 0-180
+function displayToInternal(val) {
+  if (!precisionMode) return val
+  // 100-500 → 0-180
+  return Math.round((val - 100) * 180 / 400)
+}
+
+// internal 0-180 → display value
+function internalToDisplay(val) {
+  if (!precisionMode) return val
+  // 0-180 → 100-500
+  return Math.round(val * 400 / 180 + 100)
+}
+
+function sliderMin() { return precisionMode ? 100 : 0 }
+function sliderMax() { return precisionMode ? 500 : 180 }
+function sliderStep() { return precisionMode ? 1 : 1 }
+function sliderLabel(internal) {
+  if (!precisionMode) return internal + '°'
+  return internalToDisplay(internal) + ' (' + internal.toFixed(1) + '°)'
+}
+
+// ── Toggle precision mode ──
+function togglePrecisionMode() {
+  precisionMode = document.getElementById('precisionToggle').checked
+  document.getElementById('modeBadge').textContent = precisionMode ? '100–500' : '0–180°'
+  rebuildGrid()
+  log('Mode: ' + (precisionMode ? 'Sub-degree 100-500' : 'Standard 0-180'), 'rx')
+}
+
+// ── Build servo grid ──
+function buildGrid() {
+  const grid = document.getElementById('servoGrid')
+  grid.innerHTML = ''
+  SERVO_DEFS.forEach(s => {
+    if (angles[s.ch] === undefined) angles[s.ch] = s.stand
+    const dispVal = internalToDisplay(angles[s.ch])
+    const card = document.createElement('div')
+    card.className = 'servo-card'
+    card.id = 'card' + s.ch
+    card.innerHTML = `
+      <div class="sc-top">
+        <div>
+          <div class="sc-ch">CH ${s.ch}</div>
+          <div class="sc-name">${s.name}</div>
+        </div>
+        <div>
+          <div class="sc-val" id="val${s.ch}">${dispVal}</div>
+          <div class="sc-deg" id="deg${s.ch}">${angles[s.ch]}°</div>
+        </div>
+      </div>
+      <input type="range" class="servo-slider"
+        min="${sliderMin()}" max="${sliderMax()}" step="${sliderStep()}"
+        value="${dispVal}" id="sl${s.ch}"
+        oninput="onSlider(${s.ch}, this.value)"
+        onchange="onSliderCommit(${s.ch}, this.value)">
+      <div class="sc-minmax">
+        <span>${sliderMin()}</span>
+        <span>${sliderMax()}</span>
+      </div>
+      <input type="number" class="sc-input" id="inp${s.ch}"
+        min="${sliderMin()}" max="${sliderMax()}"
+        value="${dispVal}"
+        onchange="onInputBox(${s.ch}, this.value)"
+        placeholder="value">
+    `
+    grid.appendChild(card)
+  })
+}
+
+function rebuildGrid() {
+  // rebuild with new mode, keeping current angles
+  buildGrid()
+}
+
+function onSlider(ch, val) {
+  val = parseFloat(val)
+  const internal = displayToInternal(val)
+  angles[ch] = internal
+  document.getElementById('val' + ch).textContent = val
+  document.getElementById('deg' + ch).textContent = internal.toFixed(precisionMode ? 1 : 0) + '°'
+  document.getElementById('inp' + ch).value = val
+  document.getElementById('card' + ch).classList.add('active')
+  if (liveMode) sendServo(ch, internal)
+}
+
+function onSliderCommit(ch, val) {
+  document.getElementById('card' + ch).classList.remove('active')
+  if (!liveMode) sendServo(ch, displayToInternal(parseFloat(val)))
+}
+
+function onInputBox(ch, val) {
+  val = parseFloat(val)
+  if (isNaN(val)) return
+  val = Math.max(sliderMin(), Math.min(sliderMax(), val))
+  const internal = displayToInternal(val)
+  angles[ch] = internal
+  document.getElementById('sl' + ch).value = val
+  document.getElementById('val' + ch).textContent = val
+  document.getElementById('deg' + ch).textContent = internal.toFixed(precisionMode ? 1 : 0) + '°'
+  sendServo(ch, internal)
+}
+
+// send actual 0-180 angle to servo
+function sendServo(ch, internalAngle) {
+  const a = Math.round(Math.max(0, Math.min(180, internalAngle)))
+  sendCmd(`S,${ch},${a}`)
+}
+
+// ── Serial ──
+async function toggleConnect() {
+  if (port) { await disconnect() } else { await connect() }
+}
+
+async function connect() {
+  try {
+    port = await navigator.serial.requestPort()
+    const baud = parseInt(document.getElementById('baudSel').value)
+    await port.open({ baudRate: baud })
+    const enc = new TextEncoderStream()
+    enc.readable.pipeTo(port.writable)
+    writer = enc.writable.getWriter()
+    setConnected(true)
+    log('Connected @ ' + baud + ' baud', 'rx')
+    readLoop()
+  } catch(e) {
+    log('Connect error: ' + e.message, 'err')
+    port = null
+  }
+}
+
+async function readLoop() {
+  const dec = new TextDecoderStream()
+  port.readable.pipeTo(dec.writable)
+  const reader = dec.readable.getReader()
+  let buf = ''
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buf += value
+      const lines = buf.split('\n')
+      buf = lines.pop()
+      lines.forEach(l => { if (l.trim()) log('← ' + l.trim(), 'rx') })
+    }
+  } catch(e) { log('Read ended', 'err') }
+}
+
+async function disconnect() {
+  try {
+    if (writer) { await writer.close(); writer = null; }
+    await port.close(); port = null
+    setConnected(false)
+    log('Disconnected', 'err')
+  } catch(e) { log('Disconnect error: ' + e.message, 'err') }
+}
+
+function setConnected(on) {
+  document.getElementById('connDot').className = 'dot' + (on ? ' on' : '')
+  document.getElementById('connText').textContent = on ? 'Connected' : 'Disconnected'
+  document.getElementById('connectBtn').textContent = on ? 'Disconnect' : 'Connect'
+  document.getElementById('connectBtn').className = on ? 'danger' : 'primary'
+  liveMode = on
+  document.getElementById('liveLabel').textContent = on ? 'LIVE ON' : 'LIVE OFF'
+  document.getElementById('liveLabel').style.color = on ? 'var(--success)' : 'var(--muted)'
+}
+
+async function sendCmd(cmd) {
+  if (!writer) return
+  try { await writer.write(cmd + '\n'); log('→ ' + cmd, 'tx') }
+  catch(e) { log('Send error: ' + e.message, 'err') }
+}
+
+function sendManual() {
+  const v = document.getElementById('cmdInput').value.trim()
+  if (v) { sendCmd(v); document.getElementById('cmdInput').value = '' }
+}
+document.getElementById('cmdInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendManual() })
+
+function sendAllAngles() {
+  SERVO_DEFS.forEach(s => sendServo(s.ch, angles[s.ch]))
+}
+
+function sendStand() {
+  SERVO_DEFS.forEach(s => {
+    angles[s.ch] = s.stand
+    const disp = internalToDisplay(s.stand)
+    document.getElementById('sl' + s.ch).value = disp
+    document.getElementById('val' + s.ch).textContent = disp
+    document.getElementById('deg' + s.ch).textContent = s.stand + '°'
+    document.getElementById('inp' + s.ch).value = disp
+    sendServo(s.ch, s.stand)
+  })
+}
+
+function resetAll() {
+  SERVO_DEFS.forEach(s => {
+    angles[s.ch] = 90
+    const disp = internalToDisplay(90)
+    document.getElementById('sl' + s.ch).value = disp
+    document.getElementById('val' + s.ch).textContent = disp
+    document.getElementById('deg' + s.ch).textContent = '90°'
+    document.getElementById('inp' + s.ch).value = disp
+    sendServo(s.ch, 90)
+  })
+}
+
+// ── Apply pose (internal 0-180 angles) ──
+function applyAngles(angMap) {
+  Object.keys(angMap).forEach(ch => {
+    ch = parseInt(ch)
+    const internal = angMap[ch]
+    angles[ch] = internal
+    const disp = internalToDisplay(internal)
+    const sl = document.getElementById('sl' + ch)
+    const vl = document.getElementById('val' + ch)
+    const dg = document.getElementById('deg' + ch)
+    const inp = document.getElementById('inp' + ch)
+    if (sl) sl.value = disp
+    if (vl) vl.textContent = disp
+    if (dg) dg.textContent = internal + '°'
+    if (inp) inp.value = disp
+    sendServo(ch, internal)
+  })
+}
+
+// ── Pose library ──
+function savePose() {
+  const name = document.getElementById('poseNameInput').value.trim()
+  if (!name) return
+  poses[name] = { ...angles }
+  localStorage.setItem('hs_poses', JSON.stringify(poses))
+  document.getElementById('poseNameInput').value = ''
+  renderPoses()
+  log('Pose saved: ' + name, 'rx')
+}
+
+function loadPose(name) {
+  const p = poses[name]
+  if (!p) return
+  applyAngles(p)
+  log('Pose loaded: ' + name, 'rx')
+  renderPoses(name)
+}
+
+function deletePose(name) {
+  delete poses[name]
+  localStorage.setItem('hs_poses', JSON.stringify(poses))
+  renderPoses()
+}
+
+function renderPoses(active) {
+  const list = document.getElementById('poseList')
+  list.innerHTML = ''
+  Object.keys(poses).forEach(name => {
+    const item = document.createElement('div')
+    item.className = 'pose-item' + (name === active ? ' active' : '')
+    item.innerHTML = `
+      <span class="pose-name" onclick="loadPose('${name}')">${name}</span>
+      <button class="pose-del" onclick="event.stopPropagation();deletePose('${name}')" title="Delete">×</button>
+    `
+    list.appendChild(item)
+  })
+
+  // ── YOUR PRESETS — UNTOUCHED ──
+  const presets = [
+    { name:'Stand', angles:{ 1:111, 2:73, 3:90, 4:90, 5:90, 6:90, 7:75, 8:118 } },
+{ name:'WeightLeft', angles:{ 1:112, 2:67, 3:103, 4:80, 5:140, 6:40, 7:94, 8:91 } },
+{ name:'LiftRight', angles:{ 1:117, 2:67, 3:39, 4:115, 5:170, 6:40, 7:87, 8:76 } },
+{ name:'RightLegForward', angles:{ 1:112, 2:67, 3:0, 4:115, 5:180, 6:40, 7:87, 8:76 } },
+{ name:'RightLegNeutral', angles:{ 1:109, 2:67, 3:55, 4:115, 5:110, 6:40, 7:70, 8:97 } },
+{ name:'WeightRight', angles:{ 1:118, 2:77, 3:100, 4:77, 5:140, 6:77, 7:92, 8:93 } },
+
+{ name:'LiftLeft', angles:{ 1:121, 2:72, 3:100, 4:139, 5:140, 6:10, 7:102, 8:110 } },
+
+{ name:'LeftLegForward', angles:{ 1:121, 2:75, 3:100, 4:180, 5:140, 6:0, 7:102, 8:110 } },
+{ name:'LeftLegNeutral', angles:{ 1:121, 2:75, 3:100, 4:93, 5:150, 6:129, 7:83, 8:122 } },
+{ name:'RightLegBackward', angles:{ 1:112, 2:67, 3:180, 4:115, 5:180, 6:40, 7:87, 8:76 } },
+{ name:'RightLegBackNeutral', angles:{ 1:109, 2:67, 3:145, 4:115, 5:110, 6:40, 7:70, 8:97 } },
+{ name:'LeftLegBackward', angles:{ 1:121, 2:85, 3:100, 4:0, 5:140, 6:0, 7:102, 8:110 } },
+{ name:'LeftLegBackNeutral', angles:{ 1:121, 2:85, 3:75, 4:0, 5:140, 6:61, 7:84, 8:128 } },
+   { name:'NewStand', angles:{ 1:111, 2:73, 3:100, 4:80, 5:152, 6:43, 7:70, 8:117 } },
+
+  ]
+
+  presets.forEach(p => {
+    const item = document.createElement('div')
+    item.className = 'pose-item'
+    item.style.borderColor = '#333'
+    item.style.opacity = '0.7'
+    item.innerHTML = `<span class="pose-name">⬡ ${p.name}</span>`
+    item.onclick = () => {
+      applyAngles(p.angles)
+      log('Preset: ' + p.name, 'rx')
+    }
+    list.appendChild(item)
+  })
+}
+
+// ── Export ──
+function showExport() {
+  document.getElementById('exportCode').textContent = generateMakeCode()
+  document.getElementById('exportOverlay').classList.add('show')
+}
+function hideExport() { document.getElementById('exportOverlay').classList.remove('show') }
+function copyExport() {
+  navigator.clipboard.writeText(document.getElementById('exportCode').textContent)
+  log('MakeCode copied!', 'rx')
+}
+
+function generateMakeCode() {
+  const lines = []
+  lines.push('// ── Humanoid Studio export ──')
+  lines.push('// Auto-generated pose — paste into MakeCode')
+  lines.push('')
+  lines.push('PCA9685.chipAddress("0x40")')
+  lines.push('')
+  lines.push('function applyPose() {')
+  SERVO_DEFS.slice(0,8).forEach(s => {
+    lines.push(`    PCA9685.setServoPosition(${s.ch}, ${Math.round(angles[s.ch])})  // ${s.name}`)
+  })
+  lines.push('}')
+  lines.push('')
+  lines.push('applyPose()')
+  lines.push('basic.showString("OK")')
+  return lines.join('\n')
+}
+
+// ── Log ──
+function log(msg, type) {
+  const box = document.getElementById('logBox')
+  const p = document.createElement('div')
+  p.className = 'log-line ' + (type||'')
+  const t = new Date().toLocaleTimeString('en',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'})
+  p.textContent = t + ' ' + msg
+  box.appendChild(p)
+  box.scrollTop = box.scrollHeight
+  while (box.children.length > 120) box.removeChild(box.firstChild)
+}
+
+// ── Init ──
+buildGrid()
+renderPoses()
+log('Humanoid Studio ready. Click Connect to begin.', '')
+if (!navigator.serial) {
+  log('Web Serial not supported. Use Chrome/Edge.', 'err')
+  document.getElementById('connectBtn').disabled = true
+}
+</script>
+</body>
+</html>
